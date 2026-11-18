@@ -109,7 +109,7 @@ FICHAS: dict[str, _Ficha] = {
 _PERFIL_USUARIO = frozenset({
     "email", "nombre_principal", "nombre_secundario", "apellido_paterno", "apellido_materno",
     "telefono", "provincia_codigo", "ciudad_codigo", "is_superadmin", "aseguradora_id",
-    "is_active", "deleted_at",
+    "is_active", "deleted_at", "registro_profesional", "especialidad",
 })
 _USUARIO = {"usuario_id": "user_id"}
 FICHAS.update({

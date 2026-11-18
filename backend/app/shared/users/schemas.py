@@ -94,6 +94,9 @@ class UsuarioPlataformaCrear(_ConDocumento):
     # Dónde está: alimenta la cercanía al derivar casos. Opcional.
     provincia_codigo: str | None = Field(default=None, max_length=2)
     ciudad_codigo: str | None = Field(default=None, max_length=4)
+    # El médico (18/11/2026): va en su receta de teleconsulta.
+    registro_profesional: str | None = Field(default=None, max_length=30)
+    especialidad: str | None = Field(default=None, max_length=120)
     acceso: AccesoPlataforma
 
     _obligatorios = field_validator("nombre_principal", "apellido_paterno")(
@@ -130,6 +133,8 @@ class UsuarioPlataformaActualizar(BaseModel):
     telefono: str | None = Field(default=None, max_length=25)
     provincia_codigo: str | None = Field(default=None, max_length=2)
     ciudad_codigo: str | None = Field(default=None, max_length=4)
+    registro_profesional: str | None = Field(default=None, max_length=30)
+    especialidad: str | None = Field(default=None, max_length=120)
     acceso: AccesoPlataforma | None = None
     is_active: bool | None = None
 
@@ -185,6 +190,8 @@ class UsuarioPlataformaSalida(BaseModel):
     provincia_codigo: str | None
     provincia_nombre: str | None
     ciudad_codigo: str | None
+    registro_profesional: str | None = None
+    especialidad: str | None = None
     ciudad_nombre: str | None
     is_active: bool
     # Los mismos dos semáforos que en los usuarios de aseguradora: si ya definió

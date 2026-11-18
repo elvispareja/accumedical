@@ -68,6 +68,9 @@ export interface UsuarioPlataforma {
   provincia_nombre: string | null
   ciudad_codigo: string | null
   ciudad_nombre: string | null
+  /** El médico de teleconsulta (18/11/2026): van en su receta. */
+  registro_profesional: string | null
+  especialidad: string | null
   is_active: boolean
   password_definida: boolean
   invitacion_pendiente: boolean
@@ -92,6 +95,8 @@ export interface UsuarioPlataformaCuerpo {
   /** Dónde está: al derivar un caso se ofrecen primero los auditores cercanos. */
   provincia_codigo: string | null
   ciudad_codigo: string | null
+  registro_profesional: string | null
+  especialidad: string | null
   acceso: AccesoPlataformaCuerpo
 }
 

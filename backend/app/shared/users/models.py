@@ -97,6 +97,10 @@ class User(Base, AuditoriaFilaMixin, BorradoLogicoMixin):
     )
     numero_documento: Mapped[str | None] = mapped_column(String(20))
     telefono: Mapped[str | None] = mapped_column(String(25))
+    # El médico (18/11/2026): su número de registro profesional (MSP/ACESS) y especialidad,
+    # para la receta de la teleconsulta.
+    registro_profesional: Mapped[str | None] = mapped_column(String(30))
+    especialidad: Mapped[str | None] = mapped_column(String(120))
 
     # Dónde está el personal de plataforma: es la palanca de cercanía al derivar
     # un caso (auditores de la misma ciudad primero). Opcional, y sin uso para

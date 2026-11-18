@@ -61,6 +61,8 @@ def _salida(db: DbSession, usuario: User) -> UsuarioPlataformaSalida:
         provincia_codigo=usuario.provincia_codigo,
         provincia_nombre=provincia.nombre if provincia else None,
         ciudad_codigo=usuario.ciudad_codigo,
+        registro_profesional=usuario.registro_profesional,
+        especialidad=usuario.especialidad,
         ciudad_nombre=ciudad.nombre if ciudad else None,
         is_active=usuario.is_active,
         password_definida=usuario.last_login_at is not None

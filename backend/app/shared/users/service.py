@@ -592,6 +592,8 @@ def crear(
         telefono=(datos.get("telefono") or "").strip() or None,
         provincia_codigo=datos.get("provincia_codigo"),
         ciudad_codigo=datos.get("ciudad_codigo"),
+        registro_profesional=(datos.get("registro_profesional") or "").strip().upper() or None,
+        especialidad=(datos.get("especialidad") or "").strip().upper() or None,
         password_hash=invitaciones.password_inservible(),
         created_by=autor,
         updated_by=autor,
@@ -610,6 +612,8 @@ CAMPOS_EDITABLES = (
     "telefono",
     "provincia_codigo",
     "ciudad_codigo",
+    "registro_profesional",
+    "especialidad",
 )
 
 
@@ -626,6 +630,8 @@ def actualizar(db: DbSession, usuario: User, cambios: dict[str, Any]) -> dict[st
         valor = cambios[campo]
         if isinstance(valor, str):
             valor = valor.strip() or None
+        if campo in ("registro_profesional", "especialidad") and valor:
+            valor = valor.upper()  # todo en MAYÚSCULAS, como el resto de la ficha
         if campo in ("nombre_principal", "apellido_paterno", "email") and valor is None:
             # Los tres obligatorios no se pueden vaciar. Los dos opcionales sí:
             # mandar `nombre_secundario: ""` es quitarle el segundo nombre.

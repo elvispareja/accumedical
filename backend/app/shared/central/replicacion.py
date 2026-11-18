@@ -164,6 +164,7 @@ ENTIDADES: list[tuple[str, str]] = [
         "SELECT id, email::text AS email, nombre_principal, nombre_secundario,"
         " apellido_paterno, apellido_materno, telefono, provincia_codigo, ciudad_codigo,"
         " is_superadmin AS es_superadmin, aseguradora_id, is_active AS activo,"
+        " registro_profesional, especialidad,"
         " created_at, updated_at, deleted_at"
         " FROM users",
     ),

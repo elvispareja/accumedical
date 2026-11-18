@@ -80,6 +80,8 @@ interface Formulario extends NombrePersona {
   telefono: string
   provincia_codigo: string
   ciudad_codigo: string
+  registro_profesional: string
+  especialidad: string
 }
 
 const VACIO: Formulario = {
@@ -90,6 +92,8 @@ const VACIO: Formulario = {
   telefono: '',
   provincia_codigo: '',
   ciudad_codigo: '',
+  registro_profesional: '',
+  especialidad: '',
 }
 
 function mensajeDeError(error: unknown, porDefecto: string): string {
@@ -214,6 +218,8 @@ export function UsuarioFormPage() {
       telefono: detalle.data.telefono ?? '',
       provincia_codigo: detalle.data.provincia_codigo ?? '',
       ciudad_codigo: detalle.data.ciudad_codigo ?? '',
+      registro_profesional: detalle.data.registro_profesional ?? '',
+      especialidad: detalle.data.especialidad ?? '',
     })
     const acceso = detalle.data.acceso
     setAsignaciones(
@@ -242,6 +248,8 @@ export function UsuarioFormPage() {
         telefono: form.telefono.trim() || null,
         provincia_codigo: form.provincia_codigo || null,
         ciudad_codigo: form.ciudad_codigo || null,
+        registro_profesional: form.registro_profesional.trim() || null,
+        especialidad: form.especialidad.trim() || null,
         // Cada app con su rol, y la función si la tiene. Lo que se quite se
         // REVOCA en el servidor (su tramo se cierra en el historial).
         acceso: {
@@ -470,6 +478,32 @@ export function UsuarioFormPage() {
                 ))}
               </Select>
             </div>
+            {/* El médico de teleconsulta (18/11/2026): su registro va en cada receta. */}
+            {(asignaciones.farmacia === 'medico' || form.registro_profesional) && (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="registro_profesional">Registro profesional (MSP/ACESS)</Label>
+                  <Input
+                    id="registro_profesional"
+                    value={form.registro_profesional}
+                    onChange={(e) => cambiar('registro_profesional', e.target.value)}
+                    maxLength={30}
+                    className="tabular"
+                  />
+                  <p className="text-xs text-tenue-fg">Obligatorio para que el médico emita recetas.</p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="especialidad">Especialidad</Label>
+                  <Input
+                    id="especialidad"
+                    value={form.especialidad}
+                    onChange={(e) => cambiar('especialidad', e.target.value)}
+                    maxLength={120}
+                    placeholder="MEDICINA GENERAL"
+                  />
+                </div>
+              </>
+            )}
           </div>
         </Bloque>
 
