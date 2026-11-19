@@ -1749,6 +1749,11 @@ escribe la tarea periódica, sin usuario ni request, así que `user_id`, IP y
 user-agent van nulos — el registrador de auditoría lo admite explícitamente
 para este caso.
 
+`aviso_teleconsulta` (19/11/2026): Farmacovigilancia pide, por la ruta interna
+`/api/v1/interno/teleconsulta/aviso`, el correo a todos los médicos de teleconsulta
+cuando un paciente pide teleconsulta por WhatsApp. `detalle`: el código de la consulta
+y cuántos médicos, enviados y fallidos; nunca datos del paciente.
+
 ### 6.2 Shape de `detalle`
 
 ```jsonc

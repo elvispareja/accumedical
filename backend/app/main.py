@@ -67,6 +67,8 @@ PUBLIC_PATHS = {
     "/api/v1/interno/credenciales",
     # Y el logo de una aseguradora para su menú (20/10/2026), con el mismo candado.
     "/api/v1/interno/aseguradoras/{aseguradora_id}/logo",
+    # Y el correo a los médicos cuando un paciente pide teleconsulta por WhatsApp (19/11/2026).
+    "/api/v1/interno/teleconsulta/aviso",
 }
 
 INTERVALO_PURGA_SEG = 3600

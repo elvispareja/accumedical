@@ -75,6 +75,9 @@ ACCIONES = (
     "visita_fuera_sla",
     # Concurrencia: la coordinación le da al auditor más horas para llegar.
     "visita_prorrogada",
+    # Farmacovigilancia (19/11/2026): un paciente pidió teleconsulta por WhatsApp y se avisó
+    # por correo a los médicos de teleconsulta (cuántos; sin datos del paciente).
+    "aviso_teleconsulta",
 )
 
 

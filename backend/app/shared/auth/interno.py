@@ -132,3 +132,62 @@ def logo_de_aseguradora(
     if aseguradora is None or aseguradora.deleted_at is not None or contratada is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Sin logo")
     return respuesta_logo(aseguradora)
+
+
+class AvisoTeleconsultaIn(BaseModel):
+    codigo: str = Field(pattern=r"^TC-[0-9]{6}$")
+    cliente: str = Field(min_length=1, max_length=200)
+    enlace: str = Field(pattern=r"^https://[A-Za-z0-9.-]+(/[A-Za-z0-9/_-]*)?$", max_length=200)
+
+
+@router.post("/teleconsulta/aviso")
+def aviso_teleconsulta(
+    request: Request,
+    datos: AvisoTeleconsultaIn,
+    app: str = Depends(app_del_token),
+    db: DbSession = Depends(get_db),
+) -> dict[str, int]:
+    """
+    **Un paciente pidió teleconsulta por WhatsApp** (19/11/2026, regla del usuario): correo a
+    TODOS los médicos de teleconsulta activos, al correo con el que se registraron. Solo la
+    llama Farmacovigilancia, con su token y por la red interna. El correo NO lleva datos del
+    paciente (solo el código, el cliente y el enlace): el médico los ve al entrar.
+    """
+    from sqlalchemy import select
+
+    from app.core import mail
+    from app.shared.users.models import Role, User, UserModuleAccess
+
+    if app != "farmacia":
+        raise _NO_EXISTE
+    medicos = db.execute(
+        select(User.email, User.nombre_principal, User.apellido_paterno)
+        .join(UserModuleAccess, UserModuleAccess.user_id == User.id)
+        .join(Role, Role.id == UserModuleAccess.role_id)
+        .where(UserModuleAccess.module_code == "farmacia", UserModuleAccess.activo.is_(True),
+               Role.code == "medico", User.is_active.is_(True), User.deleted_at.is_(None))
+        .distinct()
+    ).all()
+    enviados = fallidos = 0
+    for correo, nombre, apellido in medicos:
+        texto = (
+            f"Hola, {nombre.title()} {apellido.title()}:\n\n"
+            "Un paciente pidió una teleconsulta por WhatsApp y está esperando a un médico.\n\n"
+            f"Consulta: {datos.codigo}\n"
+            f"Cliente: {datos.cliente}\n\n"
+            f"Entre a Farmacovigilancia para tomarla: {datos.enlace}\n\n"
+            "El primer médico que la tome se queda con ella; a los demás se les quita de la pantalla."
+        )
+        try:
+            mail.enviar(para=str(correo), asunto=f"Teleconsulta: un paciente espera ({datos.codigo})",
+                        texto=texto)
+            enviados += 1
+        except Exception:  # noqa: BLE001 - un correo que falla no frena a los demás
+            fallidos += 1
+    audit.registrar(
+        db, accion="aviso_teleconsulta", request=request, module_code=app,
+        detalle={"codigo": datos.codigo, "medicos": len(medicos), "enviados": enviados,
+                 "fallidos": fallidos},
+    )
+    db.commit()
+    return {"medicos": len(medicos), "enviados": enviados, "fallidos": fallidos}
