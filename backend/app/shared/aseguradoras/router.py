@@ -184,6 +184,7 @@ def _detalle_completo(db: DbSession, aseguradora_id) -> AseguradoraDetalle:
             tope_unidad=p.tope_unidad,
             ventana_evento=p.ventana_evento,
             vigencia_receta_horas=p.vigencia_receta_horas,
+            horas_extra_reembolso=p.horas_extra_reembolso,
             requiere_vademecum=p.requiere_vademecum,
             despacho_parcial=p.despacho_parcial,
             max_diagnosticos=p.max_diagnosticos,

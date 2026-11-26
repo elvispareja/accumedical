@@ -840,6 +840,7 @@ CAMPOS_PRODUCTO = (
     "tope_unidad",
     "ventana_evento",
     "vigencia_receta_horas",
+    "horas_extra_reembolso",
     "requiere_vademecum",
     "despacho_parcial",
     "max_diagnosticos",

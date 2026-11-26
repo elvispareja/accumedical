@@ -383,6 +383,8 @@ class ProductoEntrada(BaseModel):
     ventana_evento: VentanaEvento | None = None
     # Solo con Farmacia. Un año como tope de la receta.
     vigencia_receta_horas: Annotated[int, Field(ge=1, le=8760)] | None = None
+    # Solo con Farmacia (26/11/2026): horas extra para el reembolso después de vencida la receta.
+    horas_extra_reembolso: Annotated[int, Field(ge=0, le=720)] | None = None
     requiere_vademecum: bool | None = None
     despacho_parcial: bool | None = None
     # Solo con teleconsulta o consulta ambulatoria. Nulo = sin límite.
@@ -430,12 +432,13 @@ class ProductoEntrada(BaseModel):
             )
         if self.tope_unidad == "receta" and "farmacia" not in codigos:
             raise ValueError(f"{nombre}: el tope «por receta» es solo de un producto con Farmacia")
-        de_farmacia = (self.vigencia_receta_horas, self.requiere_vademecum, self.despacho_parcial)
+        de_farmacia = (self.vigencia_receta_horas, self.requiere_vademecum, self.despacho_parcial,
+                       self.horas_extra_reembolso)
         # Lo que falte con Farmacia deja el producto «incompleto»; lo que sobre sin ella es error.
         if "farmacia" not in codigos and any(v is not None for v in de_farmacia):
             raise ValueError(
-                f"{nombre}: la vigencia de la receta, el vademécum y el despacho parcial "
-                "son solo de un producto con Farmacia"
+                f"{nombre}: la vigencia de la receta, el vademécum, el despacho parcial y las horas "
+                "extra del reembolso son solo de un producto con Farmacia"
             )
         if self.max_diagnosticos is not None and not (
             {"teleconsulta", "consulta_ambulatoria"} & set(codigos)
@@ -484,6 +487,7 @@ class ProductoSalida(BaseModel):
     tope_unidad: str | None
     ventana_evento: str | None
     vigencia_receta_horas: int | None
+    horas_extra_reembolso: int | None = None
     requiere_vademecum: bool | None
     despacho_parcial: bool | None
     max_diagnosticos: int | None

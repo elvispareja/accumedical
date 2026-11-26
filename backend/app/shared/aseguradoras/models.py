@@ -461,6 +461,14 @@ class AseguradoraProducto(Base, AuditoriaFilaMixin, BorradoLogicoMixin):
             "vigencia_receta_horas IS NULL OR vigencia_receta_horas BETWEEN 1 AND 8760",
             name="vigencia_receta_horas",
         ),
+        CheckConstraint(
+            "horas_extra_reembolso IS NULL OR horas_extra_reembolso BETWEEN 0 AND 720",
+            name="horas_extra_reembolso",
+        ),
+        CheckConstraint(
+            "'farmacia' = ANY(servicios) OR horas_extra_reembolso IS NULL",
+            name="extra_reembolso_con_farmacia",
+        ),
         # Condiciones de M2 (6/11/2026): mismos valores que schemas.py y la central.
         CheckConstraint(
             "servicios <@ ARRAY['farmacia', 'teleconsulta', 'consulta_ambulatoria',"
@@ -550,6 +558,10 @@ class AseguradoraProducto(Base, AuditoriaFilaMixin, BorradoLogicoMixin):
     # farmacia ya no despacha. Va en el producto porque cada uno puede tener la
     # suya (72 h, 10 días…). Nulo = el producto no incluye Farmacia.
     vigencia_receta_horas: Mapped[int | None] = mapped_column(Integer)
+    # Horas extra para presentar el REEMBOLSO después de vencida la receta (26/11/2026, pedido del
+    # usuario: «la receta dura 72 h y el bróker tiene 24 h más»; la pone a mano el admin). Nulo = sin
+    # extra: el reembolso se presenta antes de que venza la receta. Solo con Farmacia.
+    horas_extra_reembolso: Mapped[int | None] = mapped_column(Integer)
 
     # ── Condiciones de cobertura (M2 de la especificación, 6–6/11/2026) ──
     # Qué cubre: farmacia, teleconsulta, consulta ambulatoria, hospitalaria. Es

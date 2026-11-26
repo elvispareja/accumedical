@@ -99,6 +99,8 @@ export interface ProductoFormulario {
   topeUnidad: UnidadTope | ''
   ventana: VentanaEvento | ''
   vigencia: string
+  /** Horas extra para el reembolso después de vencida la receta (26/11/2026); vacío = sin extra. */
+  horasReembolso: string
   vademecum: SiNo
   despachoParcial: SiNo
   maxDiagnosticos: string
@@ -137,6 +139,8 @@ export interface ProductoSalida {
   ventana_evento: VentanaEvento | null
   /** Horas corridas de vigencia de la receta; `null` si no incluye Farmacia. */
   vigencia_receta_horas: number | null
+  /** Horas extra para presentar el reembolso después de vencida la receta; `null` = sin extra. */
+  horas_extra_reembolso?: number | null
   requiere_vademecum: boolean | null
   despacho_parcial: boolean | null
   /** `null` = sin límite. */
@@ -178,6 +182,7 @@ export function productoVacio(contratoId = ''): ProductoFormulario {
     topeUnidad: '',
     ventana: 'mes_calendario',
     vigencia: '',
+    horasReembolso: '',
     vademecum: '',
     despachoParcial: 'si',
     maxDiagnosticos: '',
@@ -217,6 +222,7 @@ export function productosDesdeApi(productos: ProductoSalida[]): ProductoFormular
     topeUnidad: p.tope_unidad ?? '',
     ventana: p.ventana_evento ?? '',
     vigencia: p.vigencia_receta_horas === null ? '' : String(p.vigencia_receta_horas),
+    horasReembolso: p.horas_extra_reembolso == null ? '' : String(p.horas_extra_reembolso),
     vademecum: siNo(p.requiere_vademecum),
     despachoParcial: siNo(p.despacho_parcial),
     maxDiagnosticos: p.max_diagnosticos === null ? '' : String(p.max_diagnosticos),
@@ -346,6 +352,9 @@ export function validarProductos(productos: ProductoFormulario[]): string | null
     if (conFarmacia(p) && p.vigencia.trim() && aEntero(p.vigencia, 1, 8760) === null) {
       return `${nombre}: la vigencia de la receta debe ser un número entero de horas entre 1 y 8760 (por ejemplo 72)`
     }
+    if (conFarmacia(p) && p.horasReembolso.trim() && aEntero(p.horasReembolso, 0, 720) === null) {
+      return `${nombre}: las horas extra del reembolso deben ser un número entero entre 0 y 720 (por ejemplo 24), o déjalo vacío`
+    }
     if (conConsulta(p) && p.maxDiagnosticos.trim() && aEntero(p.maxDiagnosticos, 1, 20) === null) {
       return `${nombre}: el máximo de diagnósticos por consulta debe ser un entero entre 1 y 20, o déjalo vacío (sin límite)`
     }
@@ -390,6 +399,7 @@ export function productosHaciaApi(productos: ProductoFormulario[]) {
       tope_unidad: topeComun === null ? null : p.topeUnidad || null,
       ventana_evento: p.ventana || null,
       vigencia_receta_horas: farmacia ? aEntero(p.vigencia, 1, 8760) : null,
+      horas_extra_reembolso: farmacia && p.horasReembolso.trim() ? aEntero(p.horasReembolso, 0, 720) : null,
       requiere_vademecum: farmacia && p.vademecum ? p.vademecum === 'si' : null,
       despacho_parcial: farmacia && p.despachoParcial ? p.despachoParcial === 'si' : null,
       max_diagnosticos: conConsulta(p) ? aEntero(p.maxDiagnosticos, 1, 20) : null,
@@ -930,6 +940,24 @@ export function ProductosPanel({
                           </p>
                         </div>
                       )}
+                      {farmacia && (
+                        <div className="space-y-2">
+                          <Label htmlFor={id('extra-reembolso')}>Horas extra para el reembolso</Label>
+                          <Input
+                            id={id('extra-reembolso')}
+                            value={p.horasReembolso}
+                            onChange={(e) => poner(p._key, 'horasReembolso', e.target.value)}
+                            inputMode="numeric"
+                            placeholder="24"
+                            className="tabular"
+                            maxLength={3}
+                          />
+                          <p className="text-xs text-tenue-fg">
+                            Después de vencida la receta, las horas que tiene el cliente para presentar el
+                            reembolso. Vacío: solo hasta que vence la receta.
+                          </p>
+                        </div>
+                      )}
                     </div>
                   </li>
                 )
@@ -1224,7 +1252,9 @@ export function ProductosPanel({
       <span className="text-tenue-fg">Por servicio</span>
     )
   const receta = (p: ProductoFormulario) =>
-    conFarmacia(p) && p.vigencia.trim() ? `${p.vigencia} h` : null
+    conFarmacia(p) && p.vigencia.trim()
+      ? `${p.vigencia} h${p.horasReembolso.trim() && p.horasReembolso.trim() !== '0' ? ` + ${p.horasReembolso} h reembolso` : ''}`
+      : null
   const estado = (p: ProductoFormulario) => {
     const faltan = faltanProducto(p)
     return faltan.length ? (
