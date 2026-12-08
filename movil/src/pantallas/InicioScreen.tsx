@@ -1,10 +1,10 @@
 import { Ionicons } from '@expo/vector-icons'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Alert,
   AppState,
   FlatList,
   Image,
+  Platform,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -23,6 +23,7 @@ import {
   porEnviar,
   usePendientes,
 } from '../pendientes'
+import { confirmar } from '../dialogo'
 import { CasoScreen } from './CasoScreen'
 import { espaciado, type Paleta } from '../tema'
 import { useTema } from '../tema-contexto'
@@ -144,6 +145,17 @@ export function InicioScreen({ sesion, onSalir }: { sesion: Sesion; onSalir: () 
     }
   }, [cargar])
 
+  // En la web lo pendiente vive solo en memoria (disco.web.ts): cerrar o
+  // recargar la pestaña lo perdería, así que el navegador pregunta antes.
+  useEffect(() => {
+    if (Platform.OS !== 'web') return
+    const antesDeCerrar = (evento: BeforeUnloadEvent) => {
+      if (porEnviar().length > 0) evento.preventDefault()
+    }
+    window.addEventListener('beforeunload', antesDeCerrar)
+    return () => window.removeEventListener('beforeunload', antesDeCerrar)
+  }, [])
+
   // Por delante: lo que todavía le toca al auditor. Un caso le llega DERIVADO
   // —`asignada`— y pasa a `auditando` en cuanto pulsa «Ya llegué»; los dos
   // siguen siendo trabajo suyo, así que los dos van arriba. Historial: lo que
@@ -175,14 +187,16 @@ export function InicioScreen({ sesion, onSalir }: { sesion: Sesion; onSalir: () 
       void salirDeVerdad()
       return
     }
-    Alert.alert(
+    confirmar(
       'Tienes cosas sin enviar',
       `${sinEnviar === 1 ? 'Hay 1 nota, foto o dictado guardado' : `Hay ${sinEnviar} notas, fotos o dictados guardados`} en el teléfono ` +
         'que aún no llegan al servidor. Si sales ahora, se pierden.',
-      [
-        { text: 'Quedarme', style: 'cancel' },
-        { text: 'Salir igual', style: 'destructive', onPress: () => void salirDeVerdad() },
-      ],
+      {
+        aceptar: 'Salir igual',
+        cancelar: 'Quedarme',
+        destructivo: true,
+        alAceptar: () => void salirDeVerdad(),
+      },
     )
   }
 
@@ -412,7 +426,8 @@ function crearEstilos(c: Paleta) {
       alignItems: 'center',
       gap: espaciado.md,
       paddingHorizontal: espaciado.md,
-      paddingTop: 54,
+      // La barra de estado del teléfono; en la web no hay.
+      paddingTop: Platform.OS === 'web' ? espaciado.md : 54,
       paddingBottom: espaciado.sm,
       backgroundColor: c.superficie,
       borderBottomWidth: 1,

@@ -1,7 +1,5 @@
-import { Directory, File, Paths } from 'expo-file-system'
-
+import { adjuntar, informePdfEnBase64 } from './archivos'
 import { api, urlDeApi } from './cliente'
-import { leerToken } from '../sesion/almacen'
 
 export interface CasoAsignado {
   id: string
@@ -91,11 +89,8 @@ export async function eliminarNota(visitaId: string, notaId: string): Promise<vo
  */
 export async function subirFoto(visitaId: string, uri: string): Promise<FotoCaso> {
   const cuerpo = new FormData()
-  // El fetch estándar del SDK 57 ya no acepta la parte {uri, name, type} de
-  // React Native («unsupported FormDataPart implementation»): se adjunta un
-  // File de expo-file-system, que implementa la interfaz Blob y pone solo su
-  // nombre y tipo. El servidor igual valida el contenido real con magic.
-  cuerpo.append('archivo', new File(uri) as unknown as Blob)
+  // Cómo se adjunta depende de la plataforma: ver archivos.ts y archivos.web.ts.
+  await adjuntar(cuerpo, uri, 'foto')
   return api(`/concurrencia/auditor/visitas/${visitaId}/fotos`, {
     metodo: 'POST',
     cuerpo,
@@ -119,8 +114,8 @@ export function urlFoto(visitaId: string, fotoId: string): string {
  */
 export async function dictar(visitaId: string, uri: string): Promise<{ texto: string }> {
   const cuerpo = new FormData()
-  // Igual que la foto: un File de expo-file-system, no el {uri} legacy de RN.
-  cuerpo.append('archivo', new File(uri) as unknown as Blob)
+  // Igual que la foto: ver archivos.ts y archivos.web.ts.
+  await adjuntar(cuerpo, uri, 'dictado')
   return api(`/concurrencia/auditor/visitas/${visitaId}/dictado`, {
     metodo: 'POST',
     cuerpo,
@@ -128,31 +123,11 @@ export async function dictar(visitaId: string, uri: string): Promise<{ texto: st
 }
 
 /**
- * El PDF del informe para VERLO en la app (nunca compartirlo): se baja con el
- * Bearer, se lee en base64 y el archivo se BORRA en el acto, para que no quede
- * copia del dato clínico en el teléfono.
+ * El PDF del informe para VERLO en la app (nunca compartirlo), en base64 y en
+ * memoria. En el teléfono el archivo bajado se borra en el acto (archivos.ts).
  */
 export async function leerInformePdf(visitaId: string): Promise<string> {
-  const archivo = new File(await descargarInformePdf(visitaId))
-  try {
-    return await archivo.base64()
-  } finally {
-    archivo.delete()
-  }
-}
-
-/** Baja el PDF (con el Bearer en la cabecera) a la caché y devuelve su URI local. */
-async function descargarInformePdf(visitaId: string): Promise<string> {
-  const token = await leerToken()
-  const archivo = await File.downloadFileAsync(
-    urlDeApi(`/concurrencia/auditor/visitas/${visitaId}/informe.pdf`),
-    new Directory(Paths.cache),
-    {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-      idempotent: true,
-    },
-  )
-  return archivo.uri
+  return informePdfEnBase64(visitaId)
 }
 
 /**

@@ -9,7 +9,6 @@ import {
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -54,7 +53,8 @@ import {
   type Nota,
   type TipoNota,
 } from '../api/visitas'
-import { leerToken } from '../sesion/almacen'
+import { confirmar } from '../dialogo'
+import { cabecerasDeSesion } from '../sesion/almacen'
 import { espaciado, type Paleta } from '../tema'
 import { useTema } from '../tema-contexto'
 import { VisorPdf } from './VisorPdf'
@@ -107,10 +107,11 @@ export function CasoScreen({ caso, onVolver }: { caso: CasoAsignado; onVolver: (
   const [notas, setNotas] = useState<Nota[] | null>(null)
   const [fotos, setFotos] = useState<FotoCaso[] | null>(null)
   const [subiendoFoto, setSubiendoFoto] = useState(false)
-  // Las miniaturas se piden con el Bearer en la cabecera, como todo lo demás.
-  const [token, setToken] = useState<string | null>(null)
+  // Las miniaturas se piden con el Bearer en la cabecera, como todo lo demás
+  // (en la web no hay cabecera: viaja la cookie de sesión).
+  const [cabeceras, setCabeceras] = useState<Record<string, string> | null>(null)
   useEffect(() => {
-    leerToken().then(setToken)
+    cabecerasDeSesion('GET').then(setCabeceras)
   }, [])
   const [informe, setInforme] = useState<string | null>(null)
   const [tipo, setTipo] = useState<TipoNota>('historial_clinico')
@@ -149,7 +150,9 @@ export function CasoScreen({ caso, onVolver }: { caso: CasoAsignado; onVolver: (
     if (!grabando) {
       const permiso = await AudioModule.requestRecordingPermissionsAsync()
       if (!permiso.granted) {
-        setPuedePedirPermiso(permiso.canAskAgain)
+        // En la web el navegador recuerda el «no» y no vuelve a preguntar: el
+        // paso es el candado de la dirección, no otro intento.
+        setPuedePedirPermiso(Platform.OS !== 'web' && permiso.canAskAgain)
         setAvisoMicrofono('permiso')
         return
       }
@@ -170,7 +173,9 @@ export function CasoScreen({ caso, onVolver }: { caso: CasoAsignado; onVolver: (
     }
     // Silencio digital (-160 dB): el micrófono está bloqueado. No se sube.
     // Si el teléfono no informa el nivel, no se decide aquí: lo mide el servidor.
-    if (nivelMaximo.current !== null && nivelMaximo.current <= -100) {
+    // En la WEB tampoco: el medidor del navegador lee de un AudioContext que
+    // Safari/Chrome pueden dejar en pausa y marcaría silencio con voz real.
+    if (Platform.OS !== 'web' && nivelMaximo.current !== null && nivelMaximo.current <= -100) {
       setAvisoMicrofono('mudo')
       return
     }
@@ -317,21 +322,18 @@ export function CasoScreen({ caso, onVolver }: { caso: CasoAsignado; onVolver: (
   }
 
   function confirmarBorrado(nota: Nota) {
-    Alert.alert('Quitar la nota', `¿Quitar este dictado de ${ETIQUETA_TIPO[nota.tipo]}?`, [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Quitar',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await eliminarNota(caso.id, nota.id)
-            setNotas((previas) => (previas ?? []).filter((n) => n.id !== nota.id))
-          } catch {
-            setAviso('No se pudo quitar la nota.')
-          }
-        },
+    confirmar('Quitar la nota', `¿Quitar este dictado de ${ETIQUETA_TIPO[nota.tipo]}?`, {
+      aceptar: 'Quitar',
+      destructivo: true,
+      alAceptar: async () => {
+        try {
+          await eliminarNota(caso.id, nota.id)
+          setNotas((previas) => (previas ?? []).filter((n) => n.id !== nota.id))
+        } catch {
+          setAviso('No se pudo quitar la nota.')
+        }
       },
-    ])
+    })
   }
 
   // ── Las fotos del caso: expediente, resultados, estado de cuenta ──────────
@@ -350,6 +352,9 @@ export function CasoScreen({ caso, onVolver }: { caso: CasoAsignado; onVolver: (
       const activo = resultado.canceled ? null : resultado.assets?.[0]
       if (!activo) break
       await subirLote([activo])
+      // En la web el navegador solo abre la cámara con un toque del usuario:
+      // una foto por toque (reabrirla sola dejaría la espera colgada).
+      if (Platform.OS === 'web') break
     }
   }
 
@@ -414,21 +419,18 @@ export function CasoScreen({ caso, onVolver }: { caso: CasoAsignado; onVolver: (
   }
 
   function confirmarBorradoFoto(foto: FotoCaso) {
-    Alert.alert('Quitar la foto', '¿Quitar esta foto del caso?', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Quitar',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await eliminarFoto(caso.id, foto.id)
-            setFotos((previas) => (previas ?? []).filter((f) => f.id !== foto.id))
-          } catch {
-            setAviso('No se pudo quitar la foto.')
-          }
-        },
+    confirmar('Quitar la foto', '¿Quitar esta foto del caso?', {
+      aceptar: 'Quitar',
+      destructivo: true,
+      alAceptar: async () => {
+        try {
+          await eliminarFoto(caso.id, foto.id)
+          setFotos((previas) => (previas ?? []).filter((f) => f.id !== foto.id))
+        } catch {
+          setAviso('No se pudo quitar la foto.')
+        }
       },
-    ])
+    })
   }
 
   async function generar() {
@@ -482,17 +484,14 @@ export function CasoScreen({ caso, onVolver }: { caso: CasoAsignado; onVolver: (
     // los correos marcados del caso se suman si los hay (27/10/2026).
     const fijos =
       'el operador que creó el caso, la coordinación de la aseguradora y la de Accumedical'
-    Alert.alert(
+    confirmar(
       'Enviar informe',
       caso.correos.length === 0
         ? `El PDF se enviará a ${fijos}.`
         : `El PDF se enviará a:\n\n${caso.correos
             .map((c) => (c.etiqueta ? `${c.email} (${c.etiqueta})` : c.email))
             .join('\n')}\n\n…y también a ${fijos}.`,
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        { text: 'Enviar', onPress: mandar },
-      ],
+      { aceptar: 'Enviar', alAceptar: mandar },
     )
   }
 
@@ -839,7 +838,7 @@ export function CasoScreen({ caso, onVolver }: { caso: CasoAsignado; onVolver: (
             {progresoFotos && <Text style={estilos.vacio}>{progresoFotos}</Text>}
           </View>
         )}
-        {fotos !== null && fotos.length > 0 && token && (
+        {fotos !== null && fotos.length > 0 && cabeceras && (
           <View style={estilos.fotosFila}>
             {fotos.map((foto) => (
               <View key={foto.id} style={estilos.fotoMarco}>
@@ -848,7 +847,8 @@ export function CasoScreen({ caso, onVolver }: { caso: CasoAsignado; onVolver: (
                 <Image
                   source={{
                     uri: urlFoto(caso.id, foto.id),
-                    headers: { Authorization: `Bearer ${token}` },
+                    // Sin cabeceras, expo-image en la web usa un <img> normal.
+                    ...(cabeceras.Authorization ? { headers: cabeceras } : {}),
                   }}
                   contentFit="cover"
                   transition={120}
@@ -1049,6 +1049,7 @@ export function CasoScreen({ caso, onVolver }: { caso: CasoAsignado; onVolver: (
 
 /** El ajuste donde se desbloquea el micrófono: privacidad en Android, la app en iPhone. */
 async function abrirAjustesDelMicrofono(tipo: 'permiso' | 'mudo') {
+  if (Platform.OS === 'web') return // la web no puede abrir los ajustes del navegador
   if (Platform.OS === 'android' && tipo === 'mudo') {
     try {
       // Android 12+: ahí está «Acceso al micrófono» de todo el teléfono.
@@ -1086,8 +1087,21 @@ function AvisoMicrofono({
   }
 
   const android = Platform.OS === 'android'
-  const pasos =
-    tipo === 'permiso'
+  // En la web ninguna página puede abrir los ajustes del navegador: se explica
+  // dónde está el permiso (el candado junto a la dirección) y no hay ese botón.
+  const web = Platform.OS === 'web'
+  const pasos = web
+    ? tipo === 'permiso' && puedePedirPermiso
+      ? [
+          'Toca «Permitir micrófono» y acepta el aviso del navegador.',
+          'Vuelve a tocar el micrófono para dictar.',
+        ]
+      : [
+          'Toca el candado junto a la dirección de la página y permite el «Micrófono».',
+          'Cierra llamadas o apps que estén usando el micrófono.',
+          'Recarga la página y dicta otra vez.',
+        ]
+    : tipo === 'permiso'
       ? [
           puedePedirPermiso
             ? 'Toca «Permitir micrófono» y acepta el aviso del teléfono.'
@@ -1133,24 +1147,26 @@ function AvisoMicrofono({
               <Text style={estilos.dato}>{paso}</Text>
             </View>
           ))}
-          <Pressable
-            onPress={
-              tipo === 'permiso' && puedePedirPermiso
-                ? permitir
-                : () => abrirAjustesDelMicrofono(tipo ?? 'mudo')
-            }
-            accessibilityRole="button"
-            style={estilos.boton}
-          >
-            <Ionicons
-              name={tipo === 'permiso' && puedePedirPermiso ? 'mic' : 'settings-outline'}
-              size={16}
-              color="#ffffff"
-            />
-            <Text style={estilos.botonTexto}>
-              {tipo === 'permiso' && puedePedirPermiso ? 'Permitir micrófono' : 'Abrir ajustes'}
-            </Text>
-          </Pressable>
+          {!(web && !(tipo === 'permiso' && puedePedirPermiso)) && (
+            <Pressable
+              onPress={
+                tipo === 'permiso' && puedePedirPermiso
+                  ? permitir
+                  : () => abrirAjustesDelMicrofono(tipo ?? 'mudo')
+              }
+              accessibilityRole="button"
+              style={estilos.boton}
+            >
+              <Ionicons
+                name={tipo === 'permiso' && puedePedirPermiso ? 'mic' : 'settings-outline'}
+                size={16}
+                color="#ffffff"
+              />
+              <Text style={estilos.botonTexto}>
+                {tipo === 'permiso' && puedePedirPermiso ? 'Permitir micrófono' : 'Abrir ajustes'}
+              </Text>
+            </Pressable>
+          )}
           <Pressable onPress={onCerrar} accessibilityRole="button" style={estilos.botonSecundario}>
             <Text style={estilos.botonSecundarioTexto}>
               {tipo === 'permiso' ? 'Ahora no' : 'Ya lo activé'}
@@ -1170,7 +1186,8 @@ function crearEstilos(c: Paleta) {
       alignItems: 'center',
       gap: espaciado.sm,
       paddingHorizontal: espaciado.md,
-      paddingTop: 54,
+      // La barra de estado del teléfono; en la web no hay.
+      paddingTop: Platform.OS === 'web' ? espaciado.md : 54,
       paddingBottom: espaciado.sm,
       backgroundColor: c.superficie,
       borderBottomWidth: 1,

@@ -1,10 +1,10 @@
-import * as SecureStore from 'expo-secure-store'
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 
+import { leerPreferencia, guardarPreferencia } from './sesion/almacen'
 import { paletas, type ModoTema, type Paleta } from './tema'
 
-// El modo elegido se recuerda entre sesiones. No es un secreto, pero
-// SecureStore ya está en la app y evita sumar otra dependencia de storage.
+// El modo elegido se recuerda entre sesiones. No es un secreto: en el teléfono
+// va al llavero (ya está en la app); en la web, a localStorage (almacen.web.ts).
 const CLAVE = 'accumedical.tema'
 
 interface ContextoTema {
@@ -24,7 +24,7 @@ export function TemaProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     ;(async () => {
-      const guardado = await SecureStore.getItemAsync(CLAVE)
+      const guardado = await leerPreferencia(CLAVE)
       if (guardado === 'oscuro' || guardado === 'claro') setModo(guardado)
     })()
   }, [])
@@ -36,7 +36,7 @@ export function TemaProvider({ children }: { children: ReactNode }) {
       alternar: () => {
         setModo((previo) => {
           const siguiente = previo === 'claro' ? 'oscuro' : 'claro'
-          SecureStore.setItemAsync(CLAVE, siguiente).catch(() => {})
+          guardarPreferencia(CLAVE, siguiente).catch(() => {})
           return siguiente
         })
       },

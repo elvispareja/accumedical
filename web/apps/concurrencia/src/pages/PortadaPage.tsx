@@ -1,4 +1,4 @@
-import { Apple, Play, Smartphone } from 'lucide-react'
+import { Apple, Globe, Play, Smartphone } from 'lucide-react'
 
 import { useSesion } from '@/core/auth/useSesion'
 import { BandejaPage } from '@concurrencia/pages/BandejaPage'
@@ -30,9 +30,10 @@ export function PortadaPage() {
 
   if (rol === 'supervisor') return <SupervisionPage />
 
-  // El auditor no trabaja desde el navegador: su herramienta es la app móvil.
-  // Los botones de descarga son deliberadamente inertes por ahora —la app aún
-  // no está publicada—; el aviso de abajo lo dice para que nadie los machaque.
+  // El auditor trabaja con la app móvil o con su VERSIÓN WEB (8/12/2026), la
+  // misma app compilada para el navegador en /auditor/ —mismo dominio, así que
+  // entra con esta misma sesión—. Los botones de descarga son deliberadamente
+  // inertes por ahora —la app aún no está publicada en las tiendas—.
   return (
     <div className="mx-auto max-w-md px-6 py-20 text-center">
       <span className="mx-auto grid size-12 place-items-center rounded-md bg-marca-suave">
@@ -43,10 +44,23 @@ export function PortadaPage() {
       </h1>
       <p className="mt-2 text-sm text-tenue-fg">
         Concurrencia para auditores se usa desde el celular: ahí te llegan las visitas que el
-        supervisor te derive. Descarga la app y entra con esta misma cuenta.
+        supervisor te derive. Ábrela en el navegador o descarga la app y entra con esta misma
+        cuenta.
       </p>
 
-      <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
+      {/* Un <a> normal, no una ruta de esta web: /auditor/ es otra app del mismo dominio. */}
+      <a
+        href="/auditor/"
+        className="mt-7 inline-flex items-center gap-2 rounded-lg bg-marca px-5 py-2.5 font-display text-sm font-semibold text-white transition-opacity duration-150 hover:opacity-90"
+      >
+        <Globe className="size-4" aria-hidden="true" />
+        Abrir la versión web
+      </a>
+      <p className="mt-2 text-xs text-tenue-fg">
+        La misma app, desde el navegador del celular o de la computadora.
+      </p>
+
+      <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
         <button
           type="button"
           className="flex w-56 items-center gap-3 rounded-lg bg-[#1a2448] px-4 py-2.5 text-left text-white transition-opacity duration-150 hover:opacity-90"

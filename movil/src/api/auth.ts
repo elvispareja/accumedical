@@ -1,3 +1,5 @@
+import { Platform } from 'react-native'
+
 import { api } from './cliente'
 import { borrarToken, guardarToken } from '../sesion/almacen'
 
@@ -22,6 +24,15 @@ export interface Sesion {
  * revocable en el acto.
  */
 export async function iniciarSesion(email: string, password: string): Promise<Sesion> {
+  // En la web, el login de siempre del navegador: el servidor pone la cookie
+  // httpOnly y no entrega token alguno al JavaScript.
+  if (Platform.OS === 'web') {
+    return api<Sesion>('/auth/login', {
+      metodo: 'POST',
+      cuerpo: { email, password },
+      conToken: false,
+    })
+  }
   const sesion = await api<Sesion>('/auth/login', {
     metodo: 'POST',
     cuerpo: { email, password, cliente: 'movil' },

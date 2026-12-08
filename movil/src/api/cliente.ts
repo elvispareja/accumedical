@@ -1,7 +1,7 @@
 import Constants from 'expo-constants'
 import { Platform } from 'react-native'
 
-import { leerToken } from '../sesion/almacen'
+import { cabecerasDeSesion } from '../sesion/almacen'
 
 /**
  * A dónde apunta la app. En orden:
@@ -15,6 +15,9 @@ import { leerToken } from '../sesion/almacen'
  * la máquina, y entonces `extra.apiUrl` = http://localhost:8080 funciona.
  */
 function baseUrl(): string {
+  // La versión web (8/12/2026) vive en el mismo dominio que la API: rutas
+  // relativas, y la cookie de sesión viaja sola.
+  if (Platform.OS === 'web') return ''
   const configurada = (Constants.expoConfig?.extra as { apiUrl?: string } | undefined)?.apiUrl
   if (configurada) return configurada
   if (Platform.OS === 'android') return 'http://10.0.2.2:8080'
@@ -52,10 +55,9 @@ export async function api<T>(
   const cabeceras: Record<string, string> = esFormulario
     ? {}
     : { 'Content-Type': 'application/json' }
-  if (conToken) {
-    const token = await leerToken()
-    if (token) cabeceras.Authorization = `Bearer ${token}`
-  }
+  // En el teléfono, el Bearer del llavero; en la web, el token CSRF de las
+  // mutaciones (la cookie de sesión la pone el navegador).
+  if (conToken) Object.assign(cabeceras, await cabecerasDeSesion(metodo))
 
   const respuesta = await fetch(`${baseUrl()}/api/v1${ruta}`, {
     method: metodo,

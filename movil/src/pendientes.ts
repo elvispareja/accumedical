@@ -1,19 +1,20 @@
-import { Directory, File, Paths } from 'expo-file-system'
 import { useEffect, useState } from 'react'
 
 import { ErrorDeApi } from './api/cliente'
 import { crearNota, dictar, subirFoto, type CasoAsignado, type TipoNota } from './api/visitas'
+import * as disco from './disco'
 
 /**
  * **Lo que el auditor hace sin internet** (28/10/2026, pedido del usuario):
  * notas escritas, dictados y fotos se guardan en el teléfono y se envían
  * solos cuando vuelve la señal.
  *
- * Dónde: el directorio de documentos DE LA APP, una carpeta por usuario. Es el
- * espacio privado de la app —ninguna otra lo lee, no pasa a la galería— y el
- * propio teléfono lo cifra (cifrado de almacenamiento de Android, Data
- * Protection de iOS). Cada cosa se borra en cuanto el servidor la confirma, y
- * todo lo del usuario al cerrar sesión.
+ * Dónde: el directorio de documentos DE LA APP, una carpeta por usuario (ver
+ * disco.ts). Es el espacio privado de la app —ninguna otra lo lee, no pasa a la
+ * galería— y el propio teléfono lo cifra (cifrado de almacenamiento de Android,
+ * Data Protection de iOS). Cada cosa se borra en cuanto el servidor la
+ * confirma, y todo lo del usuario al cerrar sesión. En la versión web, solo en
+ * memoria (disco.web.ts).
  *
  * Un reenvío no duplica: el servidor reconoce la misma nota y la misma foto.
  * Un dictado transcrito queda aquí como «transcrito» hasta que el auditor abre
@@ -27,14 +28,9 @@ export type Pendiente =
   | (Base & { clase: 'dictado'; archivo: string; destino: 'nota' | 'correccion' })
   | (Base & { clase: 'transcrito'; texto: string; destino: 'nota' | 'correccion' })
 
-const RAIZ = new Directory(Paths.document, 'pendientes')
 let usuario: string | null = null
 let lista: Pendiente[] = []
 const oyentes = new Set<() => void>()
-
-function carpeta(): Directory {
-  return new Directory(RAIZ, usuario ?? 'sin-sesion')
-}
 
 function nuevoId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
@@ -45,7 +41,7 @@ function avisar() {
 }
 
 async function guardarIndice() {
-  await new File(carpeta(), 'indice.json').write(JSON.stringify(lista))
+  await disco.escribirJson(usuario, 'indice.json', lista)
   avisar()
 }
 
@@ -67,11 +63,9 @@ export function usePendientes(visitaId?: string): Pendiente[] {
 /** Abre la carpeta del usuario que entró y carga lo que dejó pendiente. */
 export async function abrirParaUsuario(id: string): Promise<void> {
   usuario = id
-  const dir = carpeta()
-  dir.create({ intermediates: true, idempotent: true })
-  const indice = new File(dir, 'indice.json')
+  disco.crearCarpeta(usuario)
   try {
-    lista = indice.exists ? (JSON.parse(await indice.text()) as Pendiente[]) : []
+    lista = (await disco.leerJson<Pendiente[]>(usuario, 'indice.json')) ?? []
   } catch {
     lista = []
   }
@@ -112,9 +106,8 @@ export async function guardarArchivo(
   destino: 'nota' | 'correccion' = 'nota',
 ) {
   const id = nuevoId()
-  const copia = new File(carpeta(), `${id}${clase === 'foto' ? '.jpg' : '.m4a'}`)
-  await new File(uri).copy(copia)
-  const base = { id, visitaId, creado: new Date().toISOString(), archivo: copia.uri }
+  const archivo = await disco.copiarArchivo(usuario, uri, `${id}${clase === 'foto' ? '.jpg' : '.m4a'}`)
+  const base = { id, visitaId, creado: new Date().toISOString(), archivo }
   lista = [...lista, clase === 'foto' ? { ...base, clase } : { ...base, clase, destino }]
   await guardarIndice()
 }
@@ -122,8 +115,7 @@ export async function guardarArchivo(
 function borrarArchivo(p: Pendiente) {
   if (p.clase === 'foto' || p.clase === 'dictado') {
     try {
-      const archivo = new File(p.archivo)
-      if (archivo.exists) archivo.delete()
+      disco.borrarArchivo(p.archivo)
     } catch {
       // ya no estaba: nada que borrar
     }
@@ -206,16 +198,15 @@ export async function enviarPendientes(): Promise<void> {
 export async function guardarCasos(casos: CasoAsignado[]) {
   if (!usuario) return
   try {
-    await new File(carpeta(), 'casos.json').write(JSON.stringify(casos))
+    await disco.escribirJson(usuario, 'casos.json', casos)
   } catch {
     // sin espacio o sin carpeta: la próxima carga lo intenta de nuevo
   }
 }
 
 export async function leerCasos(): Promise<CasoAsignado[] | null> {
-  const archivo = new File(carpeta(), 'casos.json')
   try {
-    return archivo.exists ? (JSON.parse(await archivo.text()) as CasoAsignado[]) : null
+    return await disco.leerJson<CasoAsignado[]>(usuario, 'casos.json')
   } catch {
     return null
   }
@@ -224,8 +215,7 @@ export async function leerCasos(): Promise<CasoAsignado[] | null> {
 /** Al cerrar sesión: nada del usuario se queda en el teléfono. */
 export function borrarTodo() {
   try {
-    const dir = carpeta()
-    if (dir.exists) dir.delete()
+    disco.borrarCarpeta(usuario)
   } catch {
     // ya no estaba
   }

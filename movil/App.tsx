@@ -1,10 +1,10 @@
 import { StatusBar } from 'expo-status-bar'
-import { useEffect, useState } from 'react'
-import { ActivityIndicator, StyleSheet, View } from 'react-native'
+import { useEffect, useState, type ReactNode } from 'react'
+import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native'
 
 import { sesionActual, type Sesion } from './src/api/auth'
 import { ErrorDeApi } from './src/api/cliente'
-import { borrarToken, guardarPerfil, leerPerfil, leerToken } from './src/sesion/almacen'
+import { borrarToken, guardarPerfil, haySesionGuardada, leerPerfil } from './src/sesion/almacen'
 import { InicioScreen } from './src/pantallas/InicioScreen'
 import { LoginScreen } from './src/pantallas/LoginScreen'
 import { tema } from './src/tema'
@@ -18,8 +18,25 @@ import { TemaProvider, useTema } from './src/tema-contexto'
 export default function App() {
   return (
     <TemaProvider>
-      <Raiz />
+      <Marco>
+        <Raiz />
+      </Marco>
     </TemaProvider>
+  )
+}
+
+/**
+ * La versión web (8/12/2026): en el celular ocupa toda la pantalla, igual que
+ * la app; en una computadora se ve como una columna del ancho de un teléfono,
+ * centrada. En el teléfono no hace nada.
+ */
+function Marco({ children }: { children: ReactNode }) {
+  const { colores } = useTema()
+  if (Platform.OS !== 'web') return <>{children}</>
+  return (
+    <View style={[estilos.marcoFondo, { backgroundColor: colores.azul }]}>
+      <View style={[estilos.marcoColumna, { backgroundColor: colores.fondo }]}>{children}</View>
+    </View>
   )
 }
 
@@ -31,7 +48,7 @@ function Raiz() {
   useEffect(() => {
     ;(async () => {
       try {
-        if (await leerToken()) {
+        if (await haySesionGuardada()) {
           const actual = await sesionActual()
           await guardarPerfil({ ...actual, token: null })
           setSesion(actual)
@@ -79,6 +96,8 @@ function Raiz() {
 }
 
 const estilos = StyleSheet.create({
+  marcoFondo: { flex: 1, alignItems: 'center' },
+  marcoColumna: { flex: 1, width: '100%', maxWidth: 560, overflow: 'hidden' },
   arranque: {
     flex: 1,
     backgroundColor: tema.azul,
