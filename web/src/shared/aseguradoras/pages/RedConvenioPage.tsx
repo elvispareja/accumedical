@@ -1,12 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { motion, useReducedMotion } from 'framer-motion'
-import { Handshake, Map, Video } from 'lucide-react'
+import { Handshake, Map } from 'lucide-react'
 
 import { useNavigate } from 'react-router-dom'
 
 import { aseguradoraPropia } from '@/shared/aseguradoras/api'
 import { ConveniosPanel } from '@/shared/aseguradoras/components/ConveniosPanel'
-import { TelemedicinaPropiaPanel } from '@/shared/aseguradoras/components/TelemedicinaPropiaPanel'
 import { Boton } from '@/shared/components/ui/button'
 import { useApp } from '@/core/app/contexto'
 
@@ -74,27 +73,6 @@ export function RedConvenioPage() {
           <ConveniosPanel aseguradoraId={propia.data.id} />
         )}
       </motion.section>
-
-      {/* 11/12/2026: AccuMedical vende su telemedicina a las farmacias sin bróker. */}
-      {propia.isSuccess && (
-        <motion.section
-          initial={sinMovimiento ? { opacity: 0 } : { opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.26, delay: 0.06, ease: EASE }}
-          className="mt-6 rounded-md border border-borde bg-superficie p-5 sm:p-6"
-        >
-          <h2 className="flex items-center gap-2 font-display text-sm font-semibold">
-            <Video className="size-4 text-oro" aria-hidden="true" />
-            Telemedicina directa de AccuMedical (sin bróker)
-          </h2>
-          <p className="mb-6 mt-0.5 text-sm text-tenue-fg">
-            AccuMedical como su propio cliente: su contrato y sus productos. La base de pacientes la
-            carga el Coordinador de AccuMedical en Farmacovigilancia, y las recetas se despachan en
-            esta red.
-          </p>
-          <TelemedicinaPropiaPanel aseguradoraId={propia.data.id} />
-        </motion.section>
-      )}
     </div>
   )
 }

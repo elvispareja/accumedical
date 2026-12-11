@@ -54,7 +54,6 @@ from app.shared.aseguradoras.schemas import (
     ListadoPreciosSalida,
     PaginaAseguradoras,
     PolizaSalida,
-    ProductoEntrada,
     ProductoSalida,
     PuntoMapaAseguradora,
     RequerimientoOut,
@@ -138,12 +137,31 @@ def _detalle(fila, modulos, contactos, productos) -> AseguradoraDetalle:
     )
 
 
-def _productos_salida(db: DbSession, aseguradora_id) -> list[ProductoSalida]:
-    """Los productos vivos de una compañía con sus condiciones, tal como los muestra la ficha."""
-    vivos = service.productos_de(db, aseguradora_id)
+def _detalle_completo(db: DbSession, aseguradora_id) -> AseguradoraDetalle:
+    fila = service.obtener(db, aseguradora_id)
+    modulos = service.modulos_de(db, fila[0].id)
+    coberturas = service.coberturas_de(db, fila[0].id)
+    for modulo in modulos:
+        modulo["coberturas"] = coberturas.get(modulo["codigo"], [])
+
+    nombres_tipo = service.nombres_tipos_documento(db)
+    contactos = [
+        ContactoSalida(
+            id=str(c.id),
+            **personas.partes_out(c),
+            email=c.email,
+            telefono=c.telefono,
+            tipo_documento_codigo=c.tipo_documento_codigo,
+            tipo_documento_nombre=nombres_tipo.get(c.tipo_documento_codigo or ""),
+            numero_documento=c.numero_documento,
+            cargo=c.cargo,
+        )
+        for c in service.contactos_de(db, fila[0].id)
+    ]
+    vivos = service.productos_de(db, fila[0].id)
     servicios = service.servicios_de(db, [p.id for p in vivos])
     faltan = {p.id: service.faltan_producto(p, servicios[p.id]) for p in vivos}
-    return [
+    productos = [
         ProductoSalida(
             id=str(p.id),
             nombre=p.nombre,
@@ -178,30 +196,6 @@ def _productos_salida(db: DbSession, aseguradora_id) -> list[ProductoSalida]:
         )
         for p in vivos
     ]
-
-
-def _detalle_completo(db: DbSession, aseguradora_id) -> AseguradoraDetalle:
-    fila = service.obtener(db, aseguradora_id)
-    modulos = service.modulos_de(db, fila[0].id)
-    coberturas = service.coberturas_de(db, fila[0].id)
-    for modulo in modulos:
-        modulo["coberturas"] = coberturas.get(modulo["codigo"], [])
-
-    nombres_tipo = service.nombres_tipos_documento(db)
-    contactos = [
-        ContactoSalida(
-            id=str(c.id),
-            **personas.partes_out(c),
-            email=c.email,
-            telefono=c.telefono,
-            tipo_documento_codigo=c.tipo_documento_codigo,
-            tipo_documento_nombre=nombres_tipo.get(c.tipo_documento_codigo or ""),
-            numero_documento=c.numero_documento,
-            cargo=c.cargo,
-        )
-        for c in service.contactos_de(db, fila[0].id)
-    ]
-    productos = _productos_salida(db, fila[0].id)
     return _detalle(fila, modulos, contactos, productos)
 
 
@@ -377,52 +371,6 @@ def actualizar(
         )
     db.commit()
     return _detalle_completo(db, aseguradora_id)
-
-
-# ───────────── Productos de AccuMedical: telemedicina directa, sin bróker ─────────────
-# 11/12/2026, pedido del usuario: AccuMedical vende su telemedicina a las farmacias
-# sin bróker; hace de cliente ella misma. Sus productos cuelgan de la ficha interna
-# (`es_propia`, la dueña de la «Red convenio»), que no aparece como aseguradora: por
-# eso tienen su propia ruta. Mismas reglas y misma auditoría que los productos de
-# cualquier cliente; se publican en la central igual (evento `before_commit`).
-# Rutas literales de dos tramos: no chocan con `/{aseguradora_id}`.
-
-
-class ProductosPropiosEntrada(BaseModel):
-    productos: list[ProductoEntrada] = Field(default_factory=list, max_length=200)
-
-
-@router.get("/propia/productos", response_model=list[ProductoSalida])
-def productos_propios(db: DbSession = Depends(get_db)) -> list[ProductoSalida]:
-    return _productos_salida(db, service.propia(db).id)
-
-
-@router.put("/propia/productos", response_model=list[ProductoSalida])
-def fijar_productos_propios(
-    request: Request,
-    datos: ProductosPropiosEntrada,
-    ctx: AuthContext = Depends(gestiona_companias),
-    _: None = Depends(verificar_csrf),
-    db: DbSession = Depends(get_db),
-) -> list[ProductoSalida]:
-    propia = service.propia(db)
-    # Cada producto va COMPLETO (con sus valores por omisión), igual que en la ficha.
-    cambio = service.fijar_productos(
-        db, propia.id, [p.model_dump() for p in datos.productos], ctx.user.id
-    )
-    if cambio:
-        audit.registrar(
-            db,
-            accion="actualizar",
-            request=request,
-            user_id=ctx.user.id,
-            session_id=ctx.sesion.id,
-            entidad="aseguradoras",
-            entidad_id=str(propia.id),
-            detalle={"antes": {}, "despues": {"productos": cambio}},
-        )
-    db.commit()
-    return _productos_salida(db, propia.id)
 
 
 # Una aseguradora NO se elimina, ni siquiera de forma lógica: se desactiva con

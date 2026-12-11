@@ -167,22 +167,6 @@ export async function aseguradoraPropia() {
   return data
 }
 
-/**
- * Los productos de AccuMedical para su telemedicina directa, sin bróker (11/12/2026):
- * cuelgan de la ficha interna. Se guarda la lista COMPLETA, como en la ficha de un cliente.
- */
-export async function productosPropios() {
-  const { data } = await api.get<ProductoSalida[]>('/shared/aseguradoras/propia/productos')
-  return data
-}
-
-export async function guardarProductosPropios(productos: unknown[]) {
-  const { data } = await api.put<ProductoSalida[]>('/shared/aseguradoras/propia/productos', {
-    productos,
-  })
-  return data
-}
-
 // ────────────────────── Convenios (la red de prestadores) ───────────────────
 
 /** Un prestador del catálogo, con la marca de si está en la red de esta aseguradora. */
